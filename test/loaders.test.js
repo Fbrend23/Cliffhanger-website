@@ -33,6 +33,7 @@ before(async () => {
   process.env.DIRECTUS_URL = faux.url;
   process.env.DIRECTUS_TOKEN = 'faux';
   process.env.PRODYSOS_URL = faux.url;
+  process.env.TURNSTILE_SITE_KEY = '1x00000000000000000000AA';
   process.env.PRODYSOS_KEY = 'faux';
   process.env.PRODYSOS_COMPANY = 'cliffhanger';
   racine = await mkdtemp(path.join(tmpdir(), 'cliff-loaders-'));

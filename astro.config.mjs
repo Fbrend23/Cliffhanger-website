@@ -57,6 +57,10 @@ export default defineConfig({
       PRODYSOS_URL: envField.string({ context: 'server', access: 'public', optional: true }),
       PRODYSOS_KEY: envField.string({ context: 'server', access: 'public', optional: true }),
       PRODYSOS_COMPANY: envField.string({ context: 'server', access: 'public', optional: true }),
+      // Clé publique du widget anti-robot de la réservation (Cloudflare Turnstile),
+      // la même que celle dont Prodysos détient le secret. Exigée dès que Prodysos
+      // est configuré (exigerAntiRobot).
+      TURNSTILE_SITE_KEY: envField.string({ context: 'server', access: 'public', optional: true }),
     },
   },
 });

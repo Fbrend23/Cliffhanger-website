@@ -98,6 +98,12 @@ qu'à forcer le lien quand les titres diffèrent.
 - Un spectacle Prodysos sans spectacle publié du même titre ni qui le réclame est ignoré avec un
   warning, qui donne son titre ; un titre porté par deux spectacles du CMS ne relie rien (warning) ;
   deux spectacles qui réclament le même arrêtent le build, comme une compagnie inconnue de Prodysos.
+
+La réservation part du navigateur vers l'Edge Function `create-public-reservation` de Prodysos, qui
+vérifie un token Cloudflare Turnstile et un champ piège, et plafonne les envois par adresse IP.
+`TURNSTILE_SITE_KEY` est la clé publique du widget dont Prodysos détient la clé secrète (celle d'un
+autre widget ferait tout refuser). Le domaine du site doit figurer dans ce widget et dans les
+origines autorisées de la fonction. Sans la clé, le build échoue.
 - Une date ajoutée dans Prodysos paraît à la reconstruction suivante : Prodysos la déclenche
   lui-même dans les minutes qui suivent (voir plus bas), sinon la nuit, ou « Mettre en ligne ».
 - Seules les dates d'un spectacle dont la **page publique** est publiée dans Prodysos arrivent.
@@ -156,7 +162,7 @@ Le balisage qui revient d'une page à l'autre est un composant, pas une classe :
   mirror` vers Infomaniak, puis date de mise en ligne écrite dans `cliff_publication`. Déclenché
   par un push sur `main`, par le bouton « Mettre en ligne » du Studio (`workflow_dispatch`), et
   **chaque nuit à 3 h UTC**, pour qu'une représentation jouée quitte « À venir » sans clic.
-- Variables de dépôt : `SITE_URL`, `DIRECTUS_URL`, `PRODYSOS_URL`, `PRODYSOS_COMPANY`, `DEPLOY_MARKER` (ex.
+- Variables de dépôt : `SITE_URL`, `DIRECTUS_URL`, `PRODYSOS_URL`, `PRODYSOS_COMPANY`, `TURNSTILE_SITE_KEY`, `DEPLOY_MARKER` (ex.
   `.deploy-cible-cliffhanger`, un fichier vide de ce nom à la racine du compte FTP). Secrets :
   `DIRECTUS_TOKEN` (posé par `npm run app-user` dans platform-cms), `PRODYSOS_KEY` (la clé
   publiable de Supabase), `FTP_HOST`, `FTP_USER`,
@@ -196,7 +202,7 @@ Un contenu publié par erreur dans le Studio se dépublie là-bas, puis « Mettr
 | `DIRECTUS_TOKEN` | secret GitHub, posé par `npm run app-user` (platform-cms) | une fois par an, ou si le jeton a pu fuir |
 | `PRODYSOS_KEY` | secret GitHub (clé publiable de Supabase) | si Prodysos la change |
 | `FTP_HOST`, `FTP_USER`, `FTP_PASSWORD` | secrets GitHub | une fois par an, depuis le manager Infomaniak |
-| `SITE_URL`, `DIRECTUS_URL`, `PRODYSOS_URL`, `PRODYSOS_COMPANY`, `DEPLOY_MARKER` | variables GitHub | rien à renouveler |
+| `SITE_URL`, `DIRECTUS_URL`, `PRODYSOS_URL`, `PRODYSOS_COMPANY`, `TURNSTILE_SITE_KEY`, `DEPLOY_MARKER` | variables GitHub | rien à renouveler |
 | `GITHUB_DEPLOY_TOKEN` | côté Prodysos (`site_deploy_targets`) | régénéré le 23.10.2026, une fois par an au plus (expiration du jeton GitHub) |
 
 Contact pour une faille : `contact@brendanfleurdelys.ch` (aussi dans `security.txt`).

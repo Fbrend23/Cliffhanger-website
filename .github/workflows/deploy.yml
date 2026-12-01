@@ -78,7 +78,7 @@ jobs:
         id: sources
         run: |
           manquantes=""
-          for v in DIRECTUS_URL DIRECTUS_TOKEN PRODYSOS_URL PRODYSOS_KEY PRODYSOS_COMPANY SITE_URL DEPLOY_MARKER; do
+          for v in DIRECTUS_URL DIRECTUS_TOKEN PRODYSOS_URL PRODYSOS_KEY PRODYSOS_COMPANY TURNSTILE_SITE_KEY SITE_URL DEPLOY_MARKER; do
             if [ -z "${!v:-}" ]; then
               manquantes="$manquantes $v"
             fi
@@ -87,17 +87,18 @@ jobs:
             echo "::error::Sources absentes :$manquantes"
             echo "DIRECTUS_TOKEN est un secret du dépôt, déposé par platform-cms (npm run app-user)."
             echo "PRODYSOS_KEY est un secret : la clé publiable de Supabase, celle de Prodysos."
-            echo "DIRECTUS_URL, PRODYSOS_URL, PRODYSOS_COMPANY, SITE_URL et DEPLOY_MARKER sont des variables (Settings > Variables)."
+            echo "DIRECTUS_URL, PRODYSOS_URL, PRODYSOS_COMPANY, TURNSTILE_SITE_KEY, SITE_URL et DEPLOY_MARKER sont des variables (Settings > Variables)."
             echo "DEPLOY_MARKER nomme le fichier témoin déposé à la racine du compte FTP de CE site."
             exit 1
           fi
-          echo "Les sept sources sont fournies."
+          echo "Les huit sources sont fournies."
         env:
           DIRECTUS_URL: ${{ vars.DIRECTUS_URL }}
           DIRECTUS_TOKEN: ${{ secrets.DIRECTUS_TOKEN }}
           PRODYSOS_URL: ${{ vars.PRODYSOS_URL }}
           PRODYSOS_KEY: ${{ secrets.PRODYSOS_KEY }}
           PRODYSOS_COMPANY: ${{ vars.PRODYSOS_COMPANY }}
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
           SITE_URL: ${{ vars.SITE_URL }}
           DEPLOY_MARKER: ${{ vars.DEPLOY_MARKER }}
 
@@ -193,6 +194,7 @@ jobs:
           PRODYSOS_URL: ${{ vars.PRODYSOS_URL }}
           PRODYSOS_KEY: ${{ secrets.PRODYSOS_KEY }}
           PRODYSOS_COMPANY: ${{ vars.PRODYSOS_COMPANY }}
+          TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         run: npm run build
 
       # Comme les tests : un site qui enfreint une règle (tiret long, deux pages

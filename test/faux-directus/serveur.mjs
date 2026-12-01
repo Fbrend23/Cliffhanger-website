@@ -4,7 +4,7 @@
 // interrogent : `/items/cliff_*` (fields, filter sur status, sort, deep,
 // limit, page) et `/assets/<id>`, plus ce que le site demande à Prodysos : la
 // fonction `/rest/v1/rpc/get_public_company_shows`, les affiches du stockage,
-// et `/rest/v1/rpc/create_public_reservation` (une adresse e-mail qui contient
+// et `/functions/v1/create-public-reservation` (une adresse e-mail qui contient
 // « refus » est refusée, avec le message de Prodysos). Il ne vit que dans
 // test/ : le site, lui, n'a aucun contenu de repli, et ne connaît que le vrai CMS.
 //
@@ -121,7 +121,7 @@ export async function démarrer(port = 8055) {
     }
 
     // La réservation, appelée depuis le navigateur : CORS compris.
-    if (url.pathname === '/rest/v1/rpc/create_public_reservation') {
+    if (url.pathname === '/functions/v1/create-public-reservation') {
       res.setHeader('access-control-allow-origin', '*');
       res.setHeader('access-control-allow-headers', 'apikey, authorization, content-type');
       if (req.method === 'OPTIONS') {
@@ -134,8 +134,8 @@ export async function démarrer(port = 8055) {
       req.on('end', () => {
         const demande = JSON.parse(corps || '{}');
         base.réservations.push(demande);
-        if (/refus/.test(demande.p_email ?? '')) return répondre(400, { code: 'P0001', message: 'Représentation invalide ou déjà passée' });
-        répondre(200, `r${base.réservations.length}`);
+        if (/refus/.test(demande.p_email ?? '')) return répondre(400, { source: 'create-public-reservation', message: 'Représentation invalide ou déjà passée' });
+        répondre(200, { id: `r${base.réservations.length}` });
       });
       return;
     }

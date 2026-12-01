@@ -32,6 +32,7 @@ jobs:
       PRODYSOS_URL: ${{ vars.PRODYSOS_URL }}
       PRODYSOS_KEY: ${{ secrets.PRODYSOS_KEY }}
       PRODYSOS_COMPANY: ${{ vars.PRODYSOS_COMPANY }}
+      TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
