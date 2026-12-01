@@ -125,7 +125,7 @@ export const T = {
     },
     {
       titre: 'Données collectées',
-      html: `<p>Le site ne collecte des données que lorsque vous demandez une réservation : prénom, nom, adresse e-mail, nombre de places, représentation choisie et, si vous le souhaitez, un message. Il n'y a ni compte, ni newsletter, ni autre formulaire.</p>`,
+      html: `<p>Le site ne collecte des données que lorsque vous demandez une réservation : prénom, nom, adresse e-mail, nombre de places, représentation choisie et, si vous le souhaitez, un message. Il n'y a ni compte, ni newsletter, ni autre formulaire.</p><p>Pour écarter les envois automatisés, le formulaire de réservation fait appel à Cloudflare Turnstile. Ce service analyse des données techniques de votre navigateur, dont votre adresse IP, pour vérifier que vous n'êtes pas un robot. Prodysos limite aussi le nombre de demandes par connexion, à partir d'une empreinte de l'adresse IP, qui n'est pas enregistrée en clair.</p>`,
     },
     {
       titre: 'Pourquoi et sur quelle base',
@@ -141,7 +141,7 @@ export const T = {
     },
     {
       titre: 'Cookies',
-      html: `<p>Ce site n'utilise aucun cookie, aucun traceur et aucun outil de mesure d'audience, et ne charge aucun contenu de tiers : polices, images et vidéos viennent du site lui-même. Aucun consentement n'est donc demandé. Les liens vers les réseaux sociaux et les sites personnels mènent hors du site, où s'appliquent les règles de ces services.</p>`,
+      html: `<p>Ce site ne dépose aucun cookie publicitaire ni de suivi. L'audience est comptée avec GoatCounter, un outil sans cookie. Polices, images et vidéos viennent du site lui-même ; les seuls services tiers chargés sont GoatCounter et, là où figure le formulaire de réservation, Cloudflare Turnstile. Les liens vers les réseaux sociaux et les sites personnels mènent hors du site, où s'appliquent les règles de ces services.</p>`,
     },
     {
       titre: 'Vos droits',
