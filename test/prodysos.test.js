@@ -18,6 +18,7 @@ import {
   prodysosConfiguré,
   relier,
   réserver,
+  exigerAntiRobot,
   synopsisEnHtml,
   titreNormalisé,
 } from '../src/lib/prodysos.js';
@@ -217,8 +218,9 @@ test('réserver : la demande que Prodysos attend, et son refus repris tel quel',
   const fetchOriginal = globalThis.fetch;
   const envois = [];
   const réponses = [
-    new Response(JSON.stringify('r1'), { status: 200 }),
-    new Response(JSON.stringify({ code: 'P0001', message: 'Représentation invalide ou déjà passée' }), { status: 400 }),
+    new Response(JSON.stringify({ id: 'r1' }), { status: 200 }),
+    new Response(JSON.stringify({ source: 'create-public-reservation', message: 'Représentation invalide ou déjà passée' }), { status: 400 }),
+    new Response(JSON.stringify({ message: 'Requested function was not found' }), { status: 404 }),
     new Response('<html>', { status: 502 }),
   ];
   globalThis.fetch = async (url, init) => {
@@ -227,9 +229,9 @@ test('réserver : la demande que Prodysos attend, et son refus repris tel quel',
   };
   try {
     const prodysos = { url: 'https://p.test', clé: 'cle' };
-    const demande = { slug: 'pe', id: 'a', nom: 'Ada Lovelace', email: 'ada@exemple.test', places: 2, message: null };
+    const demande = { slug: 'pe', id: 'a', nom: 'Ada Lovelace', email: 'ada@exemple.test', places: 2, message: null, turnstileToken: 'jeton', website: '' };
     assert.deepEqual(await réserver(prodysos, demande), { ok: true });
-    assert.equal(envois[0].url, 'https://p.test/rest/v1/rpc/create_public_reservation');
+    assert.equal(envois[0].url, 'https://p.test/functions/v1/create-public-reservation');
     assert.equal(envois[0].init.headers.apikey, 'cle');
     assert.deepEqual(JSON.parse(envois[0].init.body), {
       p_slug: 'pe',
@@ -239,8 +241,12 @@ test('réserver : la demande que Prodysos attend, et son refus repris tel quel',
       p_rehearsal_id: 'a',
       p_message: null,
       p_locale: 'fr',
+      turnstileToken: 'jeton',
+      website: '',
     });
     assert.deepEqual(await réserver(prodysos, demande), { ok: false, message: 'Représentation invalide ou déjà passée' });
+    // La passerelle Supabase, puis une réponse illisible : le message du site.
+    assert.deepEqual(await réserver(prodysos, demande), { ok: false, message: null });
     assert.deepEqual(await réserver(prodysos, demande), { ok: false, message: null });
   } finally {
     globalThis.fetch = fetchOriginal;
@@ -251,6 +257,13 @@ test('toutes les variables ou aucune', () => {
   assert.equal(prodysosConfiguré({}), false);
   assert.equal(prodysosConfiguré({ PRODYSOS_URL: 'u', PRODYSOS_KEY: 'k', PRODYSOS_COMPANY: 'c' }), true);
   assert.throws(() => prodysosConfiguré({ PRODYSOS_URL: 'u' }), /PRODYSOS_KEY, PRODYSOS_COMPANY/);
+});
+
+test('Prodysos sans clé Turnstile arrête le build', () => {
+  const env = { PRODYSOS_URL: 'u', PRODYSOS_KEY: 'k', PRODYSOS_COMPANY: 'c' };
+  assert.throws(() => exigerAntiRobot(env, undefined), /TURNSTILE_SITE_KEY/);
+  assert.doesNotThrow(() => exigerAntiRobot(env, 'cle'));
+  assert.doesNotThrow(() => exigerAntiRobot({}, undefined));
 });
 
 test('une compagnie inconnue de Prodysos arrête le build', async () => {

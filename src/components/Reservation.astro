@@ -1,8 +1,10 @@
 ---
 // Le formulaire de réservation d'une fiche spectacle : la demande part vers
-// Prodysos (`create_public_reservation`), dans le navigateur, et rejoint
-// l'onglet « Page publique » du spectacle, où la compagnie la suit. Le site
-// reste statique : c'est son seul appel au moment de la visite.
+// Prodysos (Edge Function `create-public-reservation`), dans le navigateur, et
+// rejoint l'onglet « Page publique » du spectacle, où la compagnie la suit. Le
+// site reste statique : au moment de la visite, la réservation n'appelle que
+// cette fonction et le widget anti-robot (Cloudflare Turnstile, chargé
+// seulement là où le formulaire existe).
 //
 // Seules les dates réservables sont proposées : venues de Prodysos (ou d'une
 // date du CMS qui en remplace une), et pas encore passées au build. Prodysos
@@ -12,7 +14,7 @@
 // Sans JavaScript, le formulaire ne peut rien envoyer : il est caché
 // (variante sans-js), et une ligne renvoie vers l'adresse e-mail des
 // réglages.
-import { PRODYSOS_KEY, PRODYSOS_URL } from 'astro:env/server';
+import { PRODYSOS_KEY, PRODYSOS_URL, TURNSTILE_SITE_KEY } from 'astro:env/server';
 import Intitule from './Intitule.astro';
 import Pastille from './Pastille.astro';
 import Section from './Section.astro';
@@ -61,6 +63,7 @@ const bloc = ['mt-20 md:mt-24 lg:mt-32', !email && 'sans-js:hidden'];
         data-url={PRODYSOS_URL}
         data-cle={PRODYSOS_KEY}
         data-envoi={typographier(T.envoiEnCours)}
+        data-verification={typographier(T.vérificationEnCours)}
         data-merci={typographier(T.réservationEnvoyée)}
         data-refus={typographier(T.réservationRefusée)}
         data-hors-ligne={typographier(T.réservationHorsLigne)}
@@ -92,8 +95,12 @@ const bloc = ['mt-20 md:mt-24 lg:mt-32', !email && 'sans-js:hidden'];
           <span set:html={tx(T.réservationMessage)} />
           <textarea class={`${saisie} min-h-18 resize-y`} name="message" rows="3" maxlength="2000" />
         </label>
-        {/* Piège à robots : un humain ne voit ni ne coche jamais cette case. */}
-        <input class="sr-only" type="checkbox" name="botcheck" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        {/* Piège à robots, vérifié par Prodysos. Hors rendu et non seulement hors écran :
+            le remplissage automatique d'un navigateur écrirait dans un champ « website »,
+            et la demande d'une vraie personne serait jetée en silence. */}
+        <input class="hidden" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
+        {/* Le widget Turnstile, posé par le script : Prodysos vérifie son token. */}
+        <div class="js-turnstile col-span-full empty:hidden" data-sitekey={TURNSTILE_SITE_KEY}></div>
         <div class="col-span-full flex flex-wrap items-center gap-x-6 gap-y-4">
           <Pastille class="disabled:cursor-wait disabled:opacity-50" type="submit"><Fragment set:html={tx(T.envoyer)} /></Pastille>
           {/* Toujours présente, vide : une région vive qui apparaît avec son texte n'est pas annoncée de façon fiable. */}
@@ -116,6 +123,7 @@ const bloc = ['mt-20 md:mt-24 lg:mt-32', !email && 'sans-js:hidden'];
 
 <script>
   import { réserver } from '../lib/prodysos.js';
+  import { monterTurnstile, renouvelerTurnstile, retirerTurnstile, tokenTurnstile } from '../lib/turnstile.js';
 
   // Le formulaire laisse place au remerciement, qui prend le focus : un
   // lecteur d'écran l'annonce, et personne n'envoie deux fois.
@@ -124,6 +132,7 @@ const bloc = ['mt-20 md:mt-24 lg:mt-32', !email && 'sans-js:hidden'];
     merci.className = 'mt-4 border-t-2 border-front pt-6 text-xl outline-none';
     merci.tabIndex = -1;
     merci.textContent = form.dataset.merci!;
+    retirerTurnstile();
     form.replaceWith(merci);
     merci.focus();
   };
@@ -138,20 +147,12 @@ const bloc = ['mt-20 md:mt-24 lg:mt-32', !email && 'sans-js:hidden'];
       email: String(d.get('email') ?? '').trim(),
       places: Number(d.get('places') ?? 1),
       message: String(d.get('message') ?? '').trim() || null,
+      turnstileToken: tokenTurnstile(),
+      website: String(d.get('website') ?? ''),
     };
   };
 
-  // Délégués sur le document : le routeur change de page sans recharger, et
-  // un écouteur posé sur le formulaire se perdrait d'une visite à l'autre.
-  document.addEventListener('submit', async (e) => {
-    const form = (e.target as Element).closest<HTMLFormElement>('form[data-reservation]');
-    if (!form) return;
-    e.preventDefault();
-    const d = new FormData(form);
-    // Le piège rempli : un robot. Il reçoit le même remerciement qu'un visiteur et rien ne part vers
-    // Prodysos, pour qu'il ne sache pas qu'il a été reconnu et n'en cherche pas un autre moyen.
-    if (d.get('botcheck')) return remercier(form);
-
+  const envoyer = async (form: HTMLFormElement) => {
     const statut = form.querySelector<HTMLElement>('.js-statut')!;
     const bouton = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     const dire = (texte: string, erreur = false) => {
@@ -159,22 +160,40 @@ const bloc = ['mt-20 md:mt-24 lg:mt-32', !email && 'sans-js:hidden'];
       statut.toggleAttribute('data-erreur', erreur);
     };
 
-    bouton.disabled = true;
-    dire(form.dataset.envoi!);
-    const résultat = await réserver(
-      { url: form.dataset.url!, clé: form.dataset.cle! },
-      demandeDe(form, d)
-    ).catch(() => ({ ok: false as const, message: form.dataset.horsLigne! }));
-
-    if (!résultat.ok) {
-      const message = 'message' in résultat ? résultat.message : null;
-      dire(message ?? form.dataset.refus!, true);
-      bouton.disabled = false;
-      return;
+    const demande = demandeDe(form, new FormData(form));
+    // Vérification en cours, ou script bloqué : rien ne part, Prodysos refuserait.
+    // Un script qui n'a pas pu se charger est redemandé.
+    if (!demande.turnstileToken) {
+      monterTurnstile();
+      return dire(form.dataset.verification!, true);
     }
 
-    remercier(form);
+    bouton.disabled = true;
+    dire(form.dataset.envoi!);
+    const résultat = await réserver({ url: form.dataset.url!, clé: form.dataset.cle! }, demande).catch(() => ({
+      ok: false as const,
+      message: form.dataset.horsLigne!,
+    }));
+    if (résultat.ok) return remercier(form);
+
+    dire(('message' in résultat ? résultat.message : null) ?? form.dataset.refus!, true);
+    // Un token ne sert qu'une fois : le prochain essai en demande un neuf.
+    renouvelerTurnstile();
+    bouton.disabled = false;
+  };
+
+  // Délégués sur le document : le routeur change de page sans recharger, et
+  // un écouteur posé sur le formulaire se perdrait d'une visite à l'autre.
+  document.addEventListener('submit', (e) => {
+    const form = (e.target as Element).closest<HTMLFormElement>('form[data-reservation]');
+    if (!form) return;
+    e.preventDefault();
+    envoyer(form);
   });
+
+  // Le rendu automatique de Turnstile ne voit pas les pages posées par le routeur.
+  document.addEventListener('astro:page-load', monterTurnstile);
+  document.addEventListener('astro:before-swap', retirerTurnstile);
 
   // « Réserver » sur une date du tableau : c'est elle que le formulaire propose.
   document.addEventListener('click', (e) => {

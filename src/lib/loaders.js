@@ -34,6 +34,7 @@ import {
 import { lireNoms } from './generique.js';
 import { T } from './textes.js';
 import {
+  exigerAntiRobot,
   fusionner,
   idAfficheProdysos,
   lignesProdysos,
@@ -43,7 +44,7 @@ import {
   relier,
   synopsisEnHtml,
 } from './prodysos.js';
-import { PRODYSOS_COMPANY, PRODYSOS_KEY, PRODYSOS_URL } from 'astro:env/server';
+import { PRODYSOS_COMPANY, PRODYSOS_KEY, PRODYSOS_URL, TURNSTILE_SITE_KEY } from 'astro:env/server';
 
 /** @typedef {import('astro/loaders').Loader} Loader */
 /** @typedef {{ id: string, spectacle: string, day: string, time: string|null, venue: string|null, city: string|null, street: string|null, postalCode: string|null, price: string|null, reservation: { slug: string, id: string }|null }} Représentation */
@@ -573,6 +574,7 @@ export function representationsLoader() {
   return {
     name: 'directus-representations',
     async load({ store, parseData, logger }) {
+      exigerAntiRobot(ENV_PRODYSOS, TURNSTILE_SITE_KEY);
       const [lignes, prodysos] = await Promise.all([
         requestAll(`/items/${REPRESENTATIONS}?${PUBLIÉ}&sort=day,time,id&fields=id,spectacle.slug,day,time,venue,city,price`),
         prodysosDuBuild(logger),

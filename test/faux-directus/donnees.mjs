@@ -157,7 +157,7 @@ export async function construireBase() {
     },
     singletons: { cliff_montreal: modèle.montreal, cliff_reglages: reglages },
     prodysos: PRODYSOS,
-    // Les demandes reçues par create_public_reservation.
+    // Les demandes reçues par create-public-reservation.
     réservations: [],
     fichiers: new Map([...fichiers.values()].map((f) => [f.id, f])),
   };

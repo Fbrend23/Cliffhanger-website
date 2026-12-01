@@ -181,6 +181,7 @@ export const T = {
   réservationMessage: 'Message (facultatif)',
   envoyer: 'Envoyer',
   envoiEnCours: 'Envoi en cours…',
+  vérificationEnCours: "La vérification anti-robot n'est pas terminée. Patientez un instant, puis réessayez.",
   réservationEnvoyée: 'Merci, votre demande de réservation est bien arrivée. La compagnie vous répond par e-mail.',
   réservationRefusée: "Votre demande n'a pas pu être envoyée. Réessayez dans un instant.",
   réservationHorsLigne: 'Connexion impossible. Vérifiez votre réseau et réessayez.',

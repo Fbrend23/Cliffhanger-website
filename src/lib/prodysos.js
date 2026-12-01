@@ -34,6 +34,18 @@ export function prodysosConfiguré(env) {
   return true;
 }
 
+/**
+ * Sans la clé du widget Turnstile, le build réussirait et publierait un
+ * formulaire dont Prodysos refuse chaque envoi : on l'arrête.
+ * @param {Record<string, string|undefined>} env
+ * @param {string|undefined} cléTurnstile
+ */
+export function exigerAntiRobot(env, cléTurnstile) {
+  if (prodysosConfiguré(env) && !cléTurnstile) {
+    throw new Error('TURNSTILE_SITE_KEY manque : Prodysos refuserait chaque demande de réservation.');
+  }
+}
+
 // Un 522 de Cloudflare devant Supabase est souvent un raté de quelques
 // secondes : deux nouveaux essais avant de faire échouer le build.
 const DÉLAIS = [2000, 5000];
@@ -406,19 +418,22 @@ export function synopsisEnHtml(synopsis) {
 }
 
 /**
- * Envoie une demande de réservation, depuis le navigateur. Prodysos revalide
- * tout de son côté (page publiée, représentation du bon spectacle et pas
+ * Envoie une demande de réservation, depuis le navigateur, à l'Edge Function
+ * `create-public-reservation` : le seul chemin que Prodysos laisse ouvert. Elle
+ * vérifie le token Turnstile et le champ piège `website` (rempli, elle simule un
+ * succès sans rien enregistrer), plafonne les envois par adresse IP, puis revalide
+ * tout (page publiée, représentation du bon spectacle et pas
  * encore jouée, nombre de places, adresse) et répond, en cas de refus, un
  * message écrit pour le public (« Représentation invalide ou déjà passée »).
  * On le rend tel quel ; sans message, null, et la page dit le sien.
  * Une erreur réseau lève.
  *
  * @param {{ url: string, clé: string }} prodysos
- * @param {{ slug: string, id: string, nom: string, email: string, places: number, message: string|null }} demande
+ * @param {{ slug: string, id: string, nom: string, email: string, places: number, message: string|null, turnstileToken: string, website: string }} demande
  * @returns {Promise<{ ok: true } | { ok: false, message: string|null }>}
  */
 export async function réserver(prodysos, demande) {
-  const res = await fetch(`${prodysos.url}/rest/v1/rpc/create_public_reservation`, {
+  const res = await fetch(`${prodysos.url}/functions/v1/create-public-reservation`, {
     method: 'POST',
     headers: { apikey: prodysos.clé, Authorization: `Bearer ${prodysos.clé}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -429,6 +444,8 @@ export async function réserver(prodysos, demande) {
       p_rehearsal_id: demande.id,
       p_message: demande.message,
       p_locale: 'fr',
+      turnstileToken: demande.turnstileToken,
+      website: demande.website,
     }),
     // Sur un réseau bloqué, « Envoi en cours… » resterait affiché sans fin : au
     // bout de 15 s la fonction lève, comme pour toute erreur réseau.
@@ -437,5 +454,8 @@ export async function réserver(prodysos, demande) {
   if (res.ok) return { ok: true };
   // Un refus sans corps lisible (page d'erreur du proxy) : le message par défaut du formulaire s'affiche.
   const corps = await res.json().catch(() => null);
-  return { ok: false, message: typeof corps?.message === 'string' && corps.message.trim() ? corps.message.trim() : null };
+  // La passerelle Supabase répond aussi avec un `message`, en anglais et pour des développeurs :
+  // seul celui que la fonction signe est écrit pour le public.
+  const message = corps?.source === 'create-public-reservation' && typeof corps.message === 'string' ? corps.message.trim() : '';
+  return { ok: false, message: message || null };
 }
